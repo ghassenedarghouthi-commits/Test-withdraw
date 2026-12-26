@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اختبار السحب</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --fg:#111; --line:#ccc; --ok:#0a7d3b; --err:#b00020; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#f2f2f2; --line:#444; } }
+  body { margin:0; padding:16px; font-family:system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  h2 { margin:8px 0 16px; font-size:20px; }
+  label { display:block; margin:10px 0 4px; font-size:14px; }
+  input, select { width:100%; box-sizing:border-box; padding:10px; font-size:16px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+  button { width:100%; margin-top:12px; padding:12px; font-size:16px; border:0; border-radius:8px; background:#f2b63d; color:#111; font-weight:700; }
+  .box { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:16px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:14px; margin:0; }
+  .ok { color:var(--ok); }
+  .err { color:var(--err); }
+</style>
+</head>
+<body>
+<h2>اختبار طلب السحب</h2>
+
+<div class="box" id="loginBox">
+  <label for="email">الإيميل</label>
+  <input id="email" type="email" value="test@example.com" autocomplete="username">
+  <label for="password">كلمة السر</label>
+  <input id="password" type="password" autocomplete="current-password">
+  <button id="loginBtn">تسجيل الدخول</button>
+</div>
+
+<div class="box" id="withdrawBox" hidden>
+  <p id="who"></p>
+  <label for="amount">المبلغ ($)</label>
+  <input id="amount" type="number" min="10" step="0.01" value="12">
+  <label for="currency">العملة</label>
+  <select id="currency"><option>USDT</option><option>BTC</option></select>
+  <label for="network">الشبكة</label>
+  <input id="network" type="text" value="TRC20">
+  <label for="wallet">عنوان المحفظة</label>
+  <input id="wallet" type="text" value="TTestWalletAddress123456">
+  <button id="withdrawBtn">طلب سحب</button>
+  <button id="logoutBtn" style="background:#555;color:#fff">تسجيل الخروج</button>
+</div>
+
+<div class="box"><pre id="result">جاهز.</pre></div>
+
+<script>
+  const SUPABASE_URL = "https://bjuwfsugbhjvmnddaggj.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_Fq_ogf7_2EJxSvZYTFo-Dw_J6LQwT3T";
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+  const show = (msg, cls) => { $("result").textContent = msg; $("result").className = cls || ""; };
+
+  function refreshUI(session) {
+    $("loginBox").hidden = !!session;
+    $("withdrawBox").hidden = !session;
+    if (session) $("who").textContent = "مسجّل الدخول: " + session.user.email;
+  }
+
+  $("loginBtn").onclick = async () => {
+    show("جاري تسجيل الدخول...");
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value,
+    });
+    if (error) return show("خطأ في الدخول: " + error.message, "err");
+    show("تم الدخول بنجاح.", "ok");
+    refreshUI(data.session);
+  };
+
+  $("logoutBtn").onclick = async () => {
+    await sb.auth.signOut();
+    show("تم الخروج.");
+    refreshUI(null);
+  };
+
+  $("withdrawBtn").onclick = async () => {
+    show("جاري إرسال الطلب...");
+    const { data, error } = await sb.rpc("request_withdrawal", {
+      p_amount: Number($("amount").value),
+      p_currency: $("currency").value,
+      p_network: $("network").value.trim(),
+      p_wallet: $("wallet").value.trim(),
+    });
+    if (error) return show("خطأ: " + error.message, "err");
+    show("تم تسجيل الطلب. رقم الطلب: " + data, "ok");
+  };
+
+  sb.auth.getSession().then(({ data }) => refreshUI(data.session));
+</script>
+</body>
+</html>
